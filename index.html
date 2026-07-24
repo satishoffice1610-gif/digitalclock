@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Digital Clock & To-Do List</title>
+
+  <!-- Use a modern system stack plus Google font for nicer look -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* ===========================
+       THEME VARIABLES
+       =========================== */
+    :root{
+      --bg-1: #0f1115;           /* page background */
+      --bg-2: rgba(255,255,255,0.03); /* card background (glass) */
+      --accent: #7c5cff;        /* accent/purple */
+      --muted: #9aa4b2;         /* muted text */
+      --text: #e6eef8;          /* main text */
+      --danger: #ff6b6b;
+      --glass-border: rgba(255,255,255,0.05);
+      --glass-shadow: 0 8px 30px rgba(2,6,23,0.6);
+      --radius: 14px;
+    }
+
+    /* ===========================
+       BASE LAYOUT
+       =========================== */
+    html,body{
+      height:100%;
+      margin:0;
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background:
+        radial-gradient(1200px 600px at 10% 10%, rgba(124,92,255,0.12), transparent 10%),
+        radial-gradient(1000px 500px at 90% 90%, rgba(0,210,255,0.05), transparent 10%),
+        linear-gradient(180deg, var(--bg-1), #05060a 120%);
+      color:var(--text);
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:32px;
+      box-sizing:border-box;
+    }
+
+    /* Main container */
+    .app {
+      width: 100%;
+      max-width: 980px;
+      display:grid;
+      grid-template-columns: 360px 1fr;
+      gap:24px;
+      align-items:start;
+    }
+
+    /* Card styles */
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      border-radius: var(--radius);
+      padding: 22px;
+      backdrop-filter: blur(8px) saturate(110%);
+      -webkit-backdrop-filter: blur(8px) saturate(110%);
+    }
+
+    /* Left column - clock */
+    .clockCard {
+      display:flex;
+      flex-direction:column;
+      gap:18px;
+      align-items:stretch;
+    }
+
+    .clock {
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+      align-items:flex-start;
+    }
+
+    .time {
+      font-size:56px;
+      font-weight:700;
+      letter-spacing:1px;
+    }
+
+    .ampm {
+      font-size:14px;
+      opacity:0.8;
+      margin-left:6px;
+      font-weight:600;
+      color:var(--muted);
+    }
+
+    .date {
+      color:var(--muted);
+      font-weight:500;
+    }
+
+    .timezone {
+      display:flex;
+      gap:10px;
+      align-items:center;
+      margin-top:6px;
+    }
+
+    .chip {
+      background: rgba(255,255,255,0.02);
+      color:var(--muted);
+      padding:6px 10px;
+      border-radius:999px;
+      font-size:13px;
+      border:1px solid rgba(255,255,255,0.02);
+    }
+
+    /* Right column - todo */
+    .todoHeader {
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      margin-bottom:8px;
+    }
+
+    .title {
+      font-size:20px;
+      font-weight:700;
+    }
+
+    .subtitle {
+      color:var(--muted);
+      font-size:13px;
+      margin-top:4px;
+    }
+
+    /* Input row */
+    .addRow {
+      display:flex;
+      gap:12px;
+      margin-top:8px;
+    }
+
+    .todoInput {
+      flex:1;
+      background: rgba(255,255,255,0.02);
+      border:1px solid rgba(255,255,255,0.03);
+      padding:12px 14px;
+      border-radius:10px;
+      color:var(--text);
+      outline:none;
+      font-size:15px;
+    }
+
+    .todoInput::placeholder{ color: rgba(230,238,248,0.35); }
+
+    .addBtn {
+      background: linear-gradient(90deg, var(--accent), #48e3ff);
+      color:white;
+      border:none;
+      padding:10px 14px;
+      border-radius:10px;
+      font-weight:600;
+      cursor:pointer;
+      box-shadow: 0 6px 18px rgba(124,92,255,0.18);
+    }
+
+    .addBtn:active { transform: translateY(1px); }
+
+    /* List styles */
+    .filters {
+      display:flex;
+      gap:8px;
+      margin-top:12px;
+      align-items:center;
+      flex-wrap:wrap;
+    }
+
+    .filterBtn {
+      background: transparent;
+      color:var(--muted);
+      border:1px solid rgba(255,255,255,0.02);
+      padding:6px 10px;
+      border-radius:8px;
+      font-size:13px;
+      cursor:pointer;
+    }
+
+    .filterBtn.active {
+      background: linear-gradient(90deg, rgba(124,92,255,0.14), rgba(72,227,255,0.06));
+      color:var(--text);
+      border-color: rgba(124,92,255,0.18);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.4) inset;
+    }
+
+    .todoList {
+      margin-top:16px;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      max-height:420px;
+      overflow:auto;
+      padding-right:6px;
+    }
+
+    .task {
+      display:flex;
+      gap:12px;
+      align-items:center;
+      padding:10px;
+      border-radius:10px;
+      border:1px solid rgba(255,255,255,0.02);
+      background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005));
+    }
+
+    .task .left {
+      display:flex;
+      gap:12px;
+      align-items:center;
+      flex:1;
+      min-width:0;
+    }
+
+    .task input[type="checkbox"]{
+      width:18px;
+      height:18px;
+      accent-color: var(--accent);
+      cursor:pointer;
+    }
+
+    .taskLabel {
+      font-size:15px;
+      color:var(--text);
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+    }
+
+    .taskLabel.completed {
+      text-decoration:line-through;
+      opacity:0.5;
+    }
+
+    .taskMeta {
+      color:var(--muted);
+      font-size:12px;
+      margin-left:8px;
+    }
+
+    .taskActions {
+      display:flex;
+      gap:8px;
+      align-items:center;
+    }
+
+    .iconBtn {
+      background:transparent;
+      border:none;
+      color:var(--muted);
+      cursor:pointer;
+      padding:6px;
+      border-radius:8px;
+      transition:background 0.12s;
+    }
+
+    .iconBtn:hover { background: rgba(255,255,255,0.02); color:var(--text); }
+
+    .countRow {
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      margin-top:12px;
+      color:var(--muted);
+      font-size:13px;
+    }
+
+    .clearBtn {
+      background:transparent;
+      border:1px solid rgba(255,255,255,0.02);
+      color:var(--muted);
+      padding:6px 10px;
+      border-radius:8px;
+      font-size:13px;
+      cursor:pointer;
+    }
+
+    /* Responsive */
+    @media (max-width:900px){
+      .app {
+        grid-template-columns: 1fr;
+      }
+      .clock { align-items:center; text-align:center; }
+      .time { font-size:48px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" role="main" aria-label="Digital Clock and To-Do App">
+    <!-- Left: Clock card -->
+    <section class="card clockCard" aria-labelledby="clockTitle">
+      <div class="clock">
+        <div style="display:flex;align-items:center;">
+          <div id="time" class="time" aria-live="polite">00:00</div>
+          <div id="ampm" class="ampm">AM</div>
+        </div>
+        <div id="date" class="date">Monday, 1 Jan 1970</div>
+        <div class="timezone">
+          <div class="chip" id="tz">Timezone</div>
+          <div class="chip" id="weekday">Weekday</div>
+        </div>
+      </div>
+
+      <div style="height:1px;background:linear-gradient(90deg, rgba(255,255,255,0.02), transparent);margin:6px 0;border-radius:2px;"></div>
+
+      <div>
+        <div class="subtitle">Focus tip</div>
+        <div style="margin-top:8px;color:var(--muted);line-height:1.45;font-size:14px;">
+          Try the "2-minute rule": if a task takes less than two minutes, do it now — otherwise add it to the list.
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: To-do card -->
+    <section class="card" aria-labelledby="todoTitle">
+      <div class="todoHeader">
+        <div>
+          <div class="title" id="todoTitle">To-Do List</div>
+          <div class="subtitle">Add tasks, mark them done, edit, and they'll stay saved in your browser.</div>
+        </div>
+        <div style="text-align:right;color:var(--muted);font-size:13px;">
+          <div id="dateSmall"></div>
+          <div style="margin-top:4px;color:var(--muted);font-size:12px;" id="tasksSummary">0 tasks</div>
+        </div>
+      </div>
+
+      <div class="addRow" role="region" aria-label="Add new task">
+        <input id="taskInput" class="todoInput" type="text" placeholder="Add a new task and press Enter..." aria-label="Task description" />
+        <button id="addBtn" class="addBtn" aria-label="Add task">Add</button>
+      </div>
+
+      <div class="filters" role="toolbar" aria-label="Filters">
+        <button class="filterBtn active" data-filter="all">All</button>
+        <button class="filterBtn" data-filter="active">Active</button>
+        <button class="filterBtn" data-filter="completed">Completed</button>
+        <div style="flex:1"></div>
+        <button class="filterBtn" id="sortTimeBtn" title="Sort by newest">Newest</button>
+      </div>
+
+      <div class="todoList" id="todoList" role="list" aria-live="polite"></div>
+
+      <div class="countRow">
+        <div id="leftCount">0 items left</div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button id="clearCompleted" class="clearBtn">Clear completed</button>
+          <button id="clearAll" class="clearBtn" title="Remove all tasks">Clear all</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /* ===========================
+       DIGITAL CLOCK
+       =========================== */
+
+    // Update the clock display every second
+    (function initClock(){
+      const timeEl = document.getElementById('time');
+      const ampmEl = document.getElementById('ampm');
+      const dateEl = document.getElementById('date');
+      const tzEl = document.getElementById('tz');
+      const weekdayEl = document.getElementById('weekday');
+      const dateSmallEl = document.getElementById('dateSmall');
+
+      function pad(n){ return n < 10 ? '0'+n : n; }
+
+      function updateClock(){
+        const now = new Date();
+        let hours = now.getHours();
+        const minutes = pad(now.getMinutes());
+        const seconds = pad(now.getSeconds());
+        const is12 = true; // set to false to use 24-hour clock
+        let ampm = '';
+
+        if(is12){
+          ampm = hours >= 12 ? 'PM' : 'AM';
+          hours = hours % 12 || 12;
+        }
+        timeEl.textContent = hours + ":" + minutes; // don't show seconds to keep it calm
+        ampmEl.textContent = ampm;
+        // Date string: Monday, 24 July 2026
+        const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        dateEl.textContent = now.toLocaleDateString(undefined, options);
+        dateSmallEl.textContent = now.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        tzEl.textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local';
+        weekdayEl.textContent = now.toLocaleDateString(undefined, { weekday: 'long' });
+
+        // We call again at next second boundary to keep display synced
+      }
+
+      updateClock();
+      setInterval(updateClock, 1000);
+    })();
+
+    /* ===========================
+       TO-DO LIST
+       =========================== */
+
+    // Data model stored in localStorage
+    const STORAGE_KEY = 'todo_clock_tasks_v1';
+
+    // Elements
+    const taskInput = document.getElementById('taskInput');
+    const addBtn = document.getElementById('addBtn');
+    const todoListEl = document.getElementById('todoList');
+    const filters = document.querySelectorAll('.filterBtn[data-filter]');
+    const leftCountEl = document.getElementById('leftCount');
+    const tasksSummaryEl = document.getElementById('tasksSummary');
+    const clearCompletedBtn = document.getElementById('clearCompleted');
+    const clearAllBtn = document.getElementById('clearAll');
+    const sortTimeBtn = document.getElementById('sortTimeBtn');
+
+    // In-memory tasks and UI state
+    let tasks = []; // {id, text, completed, createdAt}
+    let filter = 'all';
+    let sortNewest = true;
+
+    // Utility: generate unique id
+    function uid(){
+      return Math.random().toString(36).slice(2,10);
+    }
+
+    // Load tasks from localStorage
+    function loadTasks(){
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(raw){
+          tasks = JSON.parse(raw);
+        } else {
+          tasks = [];
+        }
+      } catch(e){
+        console.error('Failed to load tasks', e);
+        tasks = [];
+      }
+    }
+
+    // Save tasks to localStorage
+    function saveTasks(){
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      } catch(e){
+        console.error('Failed to save tasks', e);
+      }
+    }
+
+    // Create DOM for a single task and attach event listeners
+    function createTaskElement(task){
+      const li = document.createElement('div');
+      li.className = 'task';
+      li.setAttribute('data-id', task.id);
+      li.setAttribute('role','listitem');
+
+      // Left side: checkbox + label
+      const left = document.createElement('div');
+      left.className = 'left';
+
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked = !!task.completed;
+      chk.setAttribute('aria-label','Mark task complete');
+
+      // Label: editable when double-clicked
+      const label = document.createElement('div');
+      label.className = 'taskLabel' + (task.completed ? ' completed' : '');
+      label.textContent = task.text;
+      label.title = 'Double-click to edit';
+      label.style.minWidth = '0';
+
+      // meta: time created
+      const meta = document.createElement('div');
+      meta.className = 'taskMeta';
+      const t = new Date(task.createdAt);
+      meta.textContent = t.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+
+      left.appendChild(chk);
+      left.appendChild(label);
+      left.appendChild(meta);
+
+      // Actions (right)
+      const actions = document.createElement('div');
+      actions.className = 'taskActions';
+
+      const editBtn = document.createElement('button');
+      editBtn.className = 'iconBtn';
+      editBtn.innerHTML = '✏️';
+      editBtn.title = 'Edit';
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'iconBtn';
+      delBtn.innerHTML = '🗑️';
+      delBtn.title = 'Delete';
+
+      actions.appendChild(editBtn);
+      actions.appendChild(delBtn);
+
+      li.appendChild(left);
+      li.appendChild(actions);
+
+      // EVENT: toggle complete
+      chk.addEventListener('change', () => {
+        task.completed = chk.checked;
+        label.classList.toggle('completed', task.completed);
+        render(); // re-render to update counts and storage
+      });
+
+      // EVENT: delete
+      delBtn.addEventListener('click', () => {
+        tasks = tasks.filter(tk => tk.id !== task.id);
+        render();
+      });
+
+      // EVENT: edit (via prompt for simplicity & keyboard accessibility)
+      editBtn.addEventListener('click', () => {
+        const newText = prompt('Edit task', task.text);
+        if(newText === null) return;
+        const trimmed = newText.trim();
+        if(trimmed){
+          task.text = trimmed;
+          render();
+        }
+      });
+
+      // Also allow double-clicking the label to edit inline (works on desktop)
+      label.addEventListener('dblclick', () => {
+        const newText = prompt('Edit task', task.text);
+        if(newText === null) return;
+        const trimmed = newText.trim();
+        if(trimmed){
+          task.text = trimmed;
+          render();
+        }
+      });
+
+      return li;
+    }
+
+    // Render the list according to filter and sort
+    function render(){
+      // persist
+      saveTasks();
+
+      // update header summary
+      const total = tasks.length;
+      const activeCount = tasks.filter(t => !t.completed).length;
+      tasksSummaryEl.textContent = `${total} ${total===1?'task':'tasks'}`;
+      leftCountEl.textContent = `${activeCount} ${activeCount===1 ? 'item' : 'items'} left`;
+
+      // filter
+      let visible = tasks.slice();
+      if(filter === 'active') visible = visible.filter(t => !t.completed);
+      if(filter === 'completed') visible = visible.filter(t => t.completed);
+
+      // sort
+      visible.sort((a,b) => sortNewest ? (b.createdAt - a.createdAt) : (a.createdAt - b.createdAt));
+
+      // clear and append
+      todoListEl.innerHTML = '';
+      if(visible.length === 0){
+        const empty = document.createElement('div');
+        empty.style.color = 'var(--muted)';
+        empty.style.padding = '18px';
+        empty.style.textAlign = 'center';
+        empty.textContent = 'No tasks — add something to get started';
+        todoListEl.appendChild(empty);
+        return;
+      }
+      visible.forEach(task => {
+        const el = createTaskElement(task);
+        todoListEl.appendChild(el);
+      });
+    }
+
+    // Add a new task
+    function addTask(text){
+      const trimmed = text.trim();
+      if(!trimmed) return;
+      const newTask = {
+        id: uid(),
+        text: trimmed,
+        completed: false,
+        createdAt: Date.now()
+      };
+      tasks.push(newTask);
+      taskInput.value = '';
+      render();
+    }
+
+    // Initialize app: load tasks, wire events
+    function initTodo(){
+      loadTasks();
+      render();
+
+      // Add by pressing Enter
+      taskInput.addEventListener('keydown', (e) => {
+        if(e.key === 'Enter'){
+          addTask(taskInput.value);
+        }
+      });
+
+      addBtn.addEventListener('click', () => addTask(taskInput.value));
+
+      // Filter buttons
+      filters.forEach(btn => {
+        btn.addEventListener('click', () => {
+          filters.forEach(b=>b.classList.remove('active'));
+          btn.classList.add('active');
+          filter = btn.dataset.filter;
+          render();
+        });
+      });
+
+      // Clear completed
+      clearCompletedBtn.addEventListener('click', () => {
+        tasks = tasks.filter(t => !t.completed);
+        render();
+      });
+
+      // Clear all
+      clearAllBtn.addEventListener('click', () => {
+        if(confirm('Remove all tasks? This cannot be undone.')){
+          tasks = [];
+          render();
+        }
+      });
+
+      // Sort toggle
+      sortTimeBtn.addEventListener('click', () => {
+        sortNewest = !sortNewest;
+        sortTimeBtn.textContent = sortNewest ? 'Newest' : 'Oldest';
+        render();
+      });
+
+      // Keyboard shortcut: "n" focuses new task input
+      window.addEventListener('keydown', (e) => {
+        if(e.key === 'n' && document.activeElement !== taskInput){
+          taskInput.focus();
+          e.preventDefault();
+        }
+      });
+    }
+
+    // Run initialization
+    initTodo();
+
+    /* ===========================
+       Accessibility and small enhancements
+       =========================== */
+
+    // Announce when tasks are updated (screen readers)
+    let lastTaskCount = tasks.length;
+    setInterval(() => {
+      if(tasks.length !== lastTaskCount){
+        lastTaskCount = tasks.length;
+        // Update an aria-live element if needed (we already use aria-live on list)
+      }
+    }, 1000);
+
+    // Save when the page is about to unload
+    window.addEventListener('beforeunload', saveTasks);
+  </script>
+</body>
+</html>
